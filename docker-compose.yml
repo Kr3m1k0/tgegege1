@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: betting_api
+    environment:
+      - DATABASE_URL=postgresql://betting_user:secure_password@db:5432/betting_db
+      - SECRET_KEY=your-super-secure-secret-key-change-this
+      - ADMIN_TOKEN=your-admin-token-change-this
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - db
+      - redis
+    networks:
+      - betting_network
+    restart: unless-stopped
+
+  db:
+    image: postgres:15-alpine
+    container_name: betting_postgres
+    environment:
+      - POSTGRES_DB=betting_db
+      - POSTGRES_USER=betting_user
+      - POSTGRES_PASSWORD=secure_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - betting_network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: betting_redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - betting_network
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    container_name: betting_nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - app
+    networks:
+      - betting_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  betting_network:
+    driver: bridge
